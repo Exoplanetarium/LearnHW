@@ -39,6 +39,7 @@ const BinaryExplorer = lazy(() => import('./pages/BinaryExplorer.tsx'))
 const QuadraticExplorer = lazy(() => import('./widgets/math/quadratic-explorer/index.tsx'))
 const ExponentialExplorer = lazy(() => import('./widgets/math/exponential-explorer/index.tsx'))
 const LogarithmicExplorer = lazy(() => import('./widgets/math/logarithmic-explorer/index.tsx'))
+const Mechanics = lazy(() => import('./widgets/physics/mechanics/index.tsx'))
 const Sha1FlowExplorer = lazy(() => import('./pages/Sha1FlowExplorer.tsx'))
 const RsaCrackerExplorer = lazy(() => import('./pages/RsaCrackerExplorer.tsx'))
 const IndexTreeVisualizer = lazy(() => import('./pages/IndexTreeVisualizer.tsx'))
@@ -74,6 +75,7 @@ function HomeIcon() {
 const PAGE_NAMES: Record<string, string> = {
   '/': 'Home',
   '/math': 'Math',
+  '/physics': 'Physics',
   '/code': 'Computer Science',
   '/stats': 'Statistics',
   '/chem': 'Chemistry',
@@ -141,6 +143,7 @@ export default function App() {
         <Route path="math/exponential-explorer" element={lazyRoute(<ExponentialExplorer />)} />
         <Route path="math/logarithmic-explorer" element={lazyRoute(<LogarithmicExplorer />)} />
         <Route path="math/:widget" element={<WidgetRoute widgets={MATH_WIDGETS} backTo="/math" />} />
+        <Route path="physics" element={lazyRoute(<Mechanics />)} />
         <Route path="code" element={<Code />} />
         <Route path="code/overview" element={lazyRoute(<Cryptography />)} />
         <Route path="code/array-list" element={lazyRoute(<ArrayListVisualizer />)} />

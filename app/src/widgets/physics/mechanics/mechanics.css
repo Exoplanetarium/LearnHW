@@ -1,0 +1,241 @@
+.mechanics {
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.mechanics-header .h1 {
+  text-align: left;
+}
+
+.mechanics-header p {
+  margin-bottom: .2rem;
+}
+
+.mechanics-starters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .65rem;
+  padding-block: .7rem 1rem;
+  border-bottom: 2px solid var(--hw-red);
+}
+
+.mechanics-starters strong {
+  margin-right: .35rem;
+}
+
+.mechanics-workspace {
+  display: grid;
+  grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 2rem);
+  margin-top: 1.25rem;
+  align-items: start;
+}
+
+.mechanics-editor,
+.mechanics-card {
+  border: 1px solid var(--hw-border);
+  padding: 1rem;
+  min-width: 0;
+}
+
+.mechanics-editor {
+  background: var(--hw-secondary-khaki-20);
+}
+
+.mechanics-palette {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
+  margin-block: .75rem 1rem;
+}
+
+.mechanics-palette button {
+  background: var(--hw-surface);
+  min-height: 44px;
+  padding-inline: .2rem;
+}
+
+.mechanics-parts,
+.mechanics-force-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mechanics-parts button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  padding: .45rem .6rem;
+  font: inherit;
+  line-height: 1.25;
+  color: var(--hw-black);
+  text-align: left;
+  background: var(--hw-surface);
+  border: 1px solid var(--hw-border);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.mechanics-parts li + li {
+  margin-top: .3rem;
+}
+
+.mechanics-parts button:hover,
+.mechanics-parts button[aria-pressed='true'] {
+  border-left-color: var(--hw-red);
+}
+
+.mechanics-parts button[aria-pressed='true'] {
+  border-top-color: var(--hw-red);
+}
+
+.mechanics-parts small,
+.mechanics-force-list small {
+  display: block;
+  font-size: .85rem;
+  color: var(--hw-secondary-black);
+}
+
+.mechanics-properties,
+.mechanics-assumptions {
+  border-top: 1px solid var(--hw-border);
+  margin-top: .85rem;
+  padding-top: .7rem;
+}
+
+.mechanics-field {
+  margin-bottom: .5rem;
+}
+
+.mechanics-field :is(input, select) {
+  margin-top: .2rem;
+}
+
+.mechanics :is(button, input, select):focus-visible {
+  outline: 2px solid var(--hw-red);
+  outline-offset: 2px;
+}
+
+.mechanics-field-error {
+  color: var(--hw-red);
+}
+
+.mechanics-note,
+.mechanics-empty {
+  color: var(--hw-secondary-black);
+  font-size: .9rem;
+  line-height: 1.4;
+  margin: .4rem 0 0;
+}
+
+.mechanics-empty {
+  padding: 1.25rem 0;
+}
+
+.mechanics-view-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.mechanics-moment {
+  width: min(100%, 11rem);
+  margin: 0;
+}
+
+.mechanics-givens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1.25rem;
+  padding: .65rem .85rem;
+  margin: 0 0 .75rem;
+  background: var(--hw-secondary-khaki-20);
+  line-height: 1.3;
+}
+
+.mechanics-givens dt {
+  color: var(--hw-secondary-black);
+  font-size: .85rem;
+}
+
+.mechanics-givens dd {
+  font-weight: 700;
+  margin: 0;
+}
+
+.mechanics-diagrams {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: .75rem;
+}
+
+.mechanics-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--hw-secondary-khaki-20);
+}
+
+.mechanics-diagram--forces {
+  max-height: 17rem;
+}
+
+.mechanics-surface-fill { fill: var(--hw-secondary-khaki-50); }
+.mechanics-surface-line { stroke: var(--hw-secondary-black); stroke-width: 3; }
+.mechanics-reference { stroke: var(--hw-secondary-black-50); stroke-dasharray: 4 4; }
+.mechanics-release-point { fill: var(--hw-surface); stroke: var(--hw-black); stroke-width: 2; }
+.mechanics-event-point { fill: var(--hw-gold); stroke: var(--hw-black); stroke-width: 1.5; }
+.mechanics-event-point.is-active { stroke-width: 3; }
+.mechanics-block { fill: var(--hw-red); stroke: var(--hw-black); stroke-width: 2; }
+.mechanics-origin { fill: var(--hw-surface); }
+.mechanics-fbd-origin { fill: var(--hw-black); }
+
+.mechanics-arrow { color: var(--hw-secondary-black); }
+.mechanics-arrow line { stroke: currentColor; stroke-width: 2.5; }
+.mechanics-arrow path { fill: currentColor; }
+.mechanics-arrow--gravity, .mechanics-force-key--gravity { color: var(--hw-red); }
+.mechanics-arrow--normal, .mechanics-force-key--normal { color: var(--hw-black); }
+.mechanics-arrow--applied, .mechanics-force-key--applied { color: var(--hw-secondary-black); }
+
+.mechanics-diagram-label,
+.mechanics-force-symbol {
+  fill: var(--hw-black);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.mechanics-force-list {
+  display: grid;
+  gap: .4rem;
+  margin-top: .65rem;
+}
+
+.mechanics-force-list li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: start;
+  gap: .5rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.mechanics-force-key {
+  text-align: center;
+  font-weight: 800;
+  background: var(--hw-secondary-khaki-20);
+}
+
+@media (max-width: 1030px) {
+  .mechanics-diagrams { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 680px) {
+  .mechanics-workspace { grid-template-columns: minmax(0, 1fr); }
+}

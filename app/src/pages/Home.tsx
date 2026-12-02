@@ -10,6 +10,7 @@ interface Subject {
 
 const SUBJECTS: Subject[] = [
   { key: 'math',    to: '/math',    title: 'Math',             blurb: 'Interactive math learning widgets and explorations.' },
+  { key: 'physics', to: '/physics', title: 'Physics',          blurb: 'Build mechanics setups and inspect their free-body diagrams.' },
   { key: 'code',    to: '/code',    title: 'Computer Science', blurb: 'Programming visualizations, data structures, binary, and crypto demos.' },
   { key: 'econ',    to: '/econ',    title: 'Economics',        blurb: 'Micro and macro interactive widgets.' },
   { key: 'chem',    to: '/chem',    title: 'Chemistry',        blurb: 'Hands-on chemistry demos and visualizations.' },
