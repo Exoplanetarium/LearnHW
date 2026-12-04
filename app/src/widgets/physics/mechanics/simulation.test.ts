@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeDiagram, makePart, unitsPerMeter, type Body, type Connector, type Setup } from './model'
+import { bodyHeight, makeDiagram, makePart, unitsPerMeter, type Body, type Connector, type Setup } from './model'
 import { sampleSimulation, simulateSetup } from './simulation'
 
 function run(setup: Setup, duration?: number) {
@@ -9,11 +9,12 @@ function run(setup: Setup, duration?: number) {
 }
 
 describe('mechanics motion preview', () => {
-  it('reaches the incline marker at the constant-acceleration time before stopping at the track end', () => {
+  it('reaches the incline marker at the constant-acceleration time and continues past the track end', () => {
     const result = run(makeDiagram('incline', 'ramp', 'Incline'))
     const marker = result.events['ramp-event']
     expect(marker).toBeCloseTo(Math.sqrt(2 * 4 / 4.9), 3)
-    expect(result.stop).toMatch(/reaches the end/)
+    expect(result.stop).toMatch(/all objects have left/i)
+    expect(result.frames.at(-1)?.positions['ramp-body'].x).toBeGreaterThan(120 + 8 * unitsPerMeter * Math.cos(Math.PI / 6))
     const point = sampleSimulation(result.frames, marker!).positions['ramp-body']
     expect(point.x).toBeCloseTo(120 + 5 * unitsPerMeter * Math.cos(Math.PI / 6), 1)
     expect(point.y).toBeCloseTo(110 + 5 * unitsPerMeter * Math.sin(Math.PI / 6), 1)
@@ -26,7 +27,8 @@ describe('mechanics motion preview', () => {
     const point = sampleSimulation(result.frames, marker!).positions['spring-body']
     expect(point.x).toBeCloseTo(240, 1)
     expect(point.y).toBeCloseTo(210, 5)
-    expect(result.stop).toBeUndefined()
+    expect(result.stop).toMatch(/release state twice/)
+    expect(result.frames.at(-1)?.time).toBeCloseTo(4 * Math.PI / Math.sqrt(12 / 2), 1)
   })
 
   it('applies equal and opposite spring forces to two bodies', () => {
@@ -40,12 +42,42 @@ describe('mechanics motion preview', () => {
     expect(positions.left.x + positions.right.x).toBeCloseTo(120, 6)
   })
 
-  it('stops at release when an upward force would lift a supported body', () => {
+  it('continues in free motion when an upward force lifts a supported body', () => {
     const diagram = makeDiagram('pull', 'pull', 'Pull')
     const parts = diagram.parts.map(part => part.kind === 'force' ? { ...part, angle: '90', magnitude: '50' } : part)
     const result = run({ ...diagram, parts })
-    expect(result.frames).toHaveLength(1)
-    expect(result.stop).toMatch(/loses contact/)
+    expect(result.frames.at(-1)?.positions['pull-body'].y).toBeLessThan(0)
+    expect(result.stop).toMatch(/all objects have left/i)
+  })
+
+  it('saves the instant a falling ball touches the floor', () => {
+    const ball = makePart('ball', 'ball', 'Ball', { x: 160, y: 100 })
+    const floor = makePart('surface', 'floor', 'Floor', { x: 0, y: 300 })
+    const result = run({ gravity: '9.8', parts: [ball, floor] })
+    const final = result.frames.at(-1)!
+    expect(result.stop).toBe('Ball collides with Floor.')
+    expect(final.time).toBeCloseTo(Math.sqrt(10 / 9.8), 4)
+    expect(final.positions.ball.y).toBeCloseTo(300, 7)
+  })
+
+  it('saves first contact between two moving-body outlines even within one integration step', () => {
+    const ball = { ...makePart('ball', 'ball', 'Ball', { x: 100, y: 150 }), velocity: '1000' }
+    const target = makePart('ball', 'target', 'Target', { x: 220, y: 150 })
+    const result = run({ gravity: '0', parts: [ball, target] })
+    const final = result.frames.at(-1)!
+    expect(result.stop).toBe('Ball collides with Target.')
+    expect(final.time).toBeCloseTo(.002, 7)
+    expect(final.positions.ball.x).toBeCloseTo(180, 7)
+  })
+
+  it('keeps playing when only one body has left the viewport', () => {
+    const early = makePart('ball', 'early', 'Early', { x: 100, y: 330 })
+    const late = makePart('ball', 'late', 'Late', { x: 300, y: 40 })
+    const result = run({ gravity: '9.8', parts: [early, late] })
+    const final = result.frames.at(-1)!
+    expect(result.stop).toMatch(/all objects have left/i)
+    expect(final.positions.late.y).toBeGreaterThan(390)
+    expect(final.positions.early.y - final.positions.late.y).toBeCloseTo(290)
   })
 
   it('identifies missing inputs and unsupported rope constraints', () => {
@@ -93,5 +125,38 @@ describe('coupled ideal ropes', () => {
     expect(result.accelerations?.b).toBeCloseTo(9.8/3)
     expect(result.tensions?.r).toBeCloseTo(9.8*4/3)
     expect(result.tensions?.s).toBeCloseTo(9.8*4/3)
+  })
+
+  it('lets offset hanging masses swing while preserving the length of a fixed pulley route', () => {
+    const left = { ...block('left', 190, 3), point: { x: 190, y: 280 } }
+    const right = { ...block('right', 525, 2), point: { x: 525, y: 270 } }
+    const parts = [left, right, makePart('pulley', 'p', 'Fixed pulley', { x: 350, y: 85 }), rope('r', 'left', 'right', 'p'),
+      makePart('rope', 'unused-rope', 'Unused rope', { x: 0, y: 0 }), makePart('spring', 'unused-spring', 'Unused spring', { x: 0, y: 0 })]
+    const result = run({ gravity: '9.8', parts }, .5)
+    const wrap = result.ropeWraps!.r[0]
+    const length = (positions: typeof result.frames[number]['positions']) =>
+      Math.hypot(positions.left.x - wrap.entry.x, positions.left.y - bodyHeight(left) - wrap.entry.y)
+      + Math.hypot(positions.right.x - wrap.exit.x, positions.right.y - bodyHeight(right) - wrap.exit.y)
+    const first = result.frames[0], last = result.frames.at(-1)!
+    expect(last.time).toBeCloseTo(.5)
+    expect(last.positions.left.x).toBeGreaterThan(first.positions.left.x)
+    expect(last.positions.right.x).toBeLessThan(first.positions.right.x)
+    expect(last.ropeForces?.tensions.r).not.toBeCloseTo(first.ropeForces!.tensions.r)
+    expect(last.ropeForces?.ropeDirections.r[0]).not.toBeCloseTo(first.ropeForces!.ropeDirections.r[0])
+    for (const frame of result.frames) expect(length(frame.positions)).toBeCloseTo(length(first.positions), 5)
+  })
+
+  it('moves a body along its surface when the rope approaches the fixed pulley at an angle', () => {
+    const track = makePart('surface', 's', 'Table', { x: 100, y: 210 })
+    const cart = { ...block('cart', 280, 2), surfaceId: track.id, along: '4.5' }
+    const load = { ...block('load', 490, 3), point: { x: 490, y: 270 } }
+    const pulley = makePart('pulley', 'p', 'Fixed pulley', { x: 425, y: 160 })
+    const result = run({ gravity: '9.8', parts: [track, cart, load, pulley, rope('r', cart.id, load.id, pulley.id)] }, .4)
+    const last = result.frames.at(-1)!
+    expect(last.time).toBeCloseTo(.4)
+    expect(last.positions.cart.x).toBeGreaterThan(280)
+    expect(last.positions.cart.y).toBeCloseTo(210)
+    expect(last.supported?.cart).toBe(true)
+    expect(last.ropeForces?.tensions.r).toBeGreaterThan(0)
   })
 })

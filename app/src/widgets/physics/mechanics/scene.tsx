@@ -1,12 +1,11 @@
 import { useId, useRef, useState, type PointerEvent } from 'react'
 import { Arrow } from './diagrams'
 import {
-  attachedPoint, bodyHeight, distanceBounds, findSurface, isConnector, layoutBounds, offset, partName, readNumber, surfaceAngle,
-  surfaceLength, unitsPerMeter, type Body, type EventMarker, type Part, type Point,
+  attachedPoint, bodyHeight, canAttach, distanceBounds, findSurface, isConnector, layoutBounds, offset, partName, readNumber, surfaceAngle,
+  pulleyRadius, pulleyWrap, surfaceLength, unitsPerMeter, type Body, type Connector, type ConnectorEndpoint, type EventMarker, type Part, type Point, type PulleyWrap,
 } from './model'
 
 const terrainHeight = 15
-const pulleyRadius = 17
 const diagramWidth = 700
 const diagramHeight = 350
 
@@ -27,16 +26,11 @@ function springPath(from: Point, to: Point) {
   return `M ${toPath(from)} L ${points.join(' L ')} L ${toPath(to)}`
 }
 
-function ropePath(from: Point, to: Point, wheels: Point[]) {
+function ropePath(from: Point, to: Point, wheels: Point[], wraps?: PulleyWrap[]) {
   const nodes = [from, ...wheels, to]
   let path = `M ${toPath(from)}`
   for (let i = 1; i < nodes.length - 1; i++) {
-    const previous = nodes[i - 1], wheel = nodes[i], next = nodes[i + 1]
-    const side = previous.x <= next.x ? -1 : 1
-    const entry = { x: wheel.x + side * pulleyRadius, y: wheel.y }
-    const exit = { x: wheel.x - side * pulleyRadius, y: wheel.y }
-    const above = previous.y + next.y >= 2 * wheel.y
-    const clockwise = (side < 0) === above
+    const { entry, exit, clockwise } = wraps?.[i - 1] ?? pulleyWrap(nodes[i - 1], nodes[i], nodes[i + 1])
     path += ` L ${toPath(entry)} A ${pulleyRadius} ${pulleyRadius} 0 0 ${Number(clockwise)} ${toPath(exit)}`
   }
   return path + ` L ${toPath(to)}`
@@ -100,8 +94,8 @@ function layoutScene(parts: Part[], moment: EventMarker | undefined, placeAtMome
     } else if (isConnector(part)) {
       const first = endpoint(part.fromId)
       const second = endpoint(part.toId)
-      const point = first ?? (second ? offset(second, 180, 85) : part.point)
-      geometry.set(part.id, { point, end: second ?? offset(point, 0, 85), pulley: part.kind === 'rope' ? endpoint(part.pulleyId) : undefined, route: part.via?.flatMap(id => endpoint(id) ?? []) })
+      const point = first ?? (second && !part.endPoint ? offset(second, 180, 85) : part.point)
+      geometry.set(part.id, { point, end: second ?? part.endPoint ?? offset(point, 0, 85), pulley: part.kind === 'rope' ? endpoint(part.pulleyId) : undefined, route: part.via?.flatMap(id => endpoint(id) ?? []) })
     } else if (part.kind === 'pivot') {
       geometry.set(part.id, { point: part.point, end: endpoint(part.bodyId) })
     }
@@ -110,14 +104,18 @@ function layoutScene(parts: Part[], moment: EventMarker | undefined, placeAtMome
   return geometry
 }
 
-function getViewBox(geometry: Map<string, Geometry>, extent: Point[] = []) {
-  const drawnPoints = [...geometry.values()].flatMap(({ point, end, pulley, release }) => [point, end, pulley, release].filter((point): point is Point => Boolean(point)))
-  const points = [...extent, ...drawnPoints]
+function getViewBox(geometry: Map<string, Geometry>) {
+  const points = [...geometry.values()].flatMap(({ point, end, pulley, release }) => [point, end, pulley, release].filter((point): point is Point => Boolean(point)))
   const minX = Math.min(0, ...points.map(point => point.x - 68))
   const minY = Math.min(0, ...points.map(point => point.y - 68))
   const maxX = Math.max(diagramWidth, ...points.map(point => point.x + 68))
   const maxY = Math.max(diagramHeight, ...points.map(point => point.y + 55))
   return `${minX} ${minY} ${maxX - minX} ${maxY - minY}`
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function releaseViewBox(parts: Part[]) {
+  return getViewBox(layoutScene(parts, undefined, false))
 }
 
 function movable(part: Part) {
@@ -126,13 +124,13 @@ function movable(part: Part) {
   return true
 }
 
-function PartDrawing({ part, geometry, activeEvent }: { part: Part; geometry: Geometry; activeEvent: boolean }) {
+function PartDrawing({ part, geometry, activeEvent, wraps }: { part: Part; geometry: Geometry; activeEvent: boolean; wraps?: PulleyWrap[] }) {
   const { point, angle = 0, end, pulley, release, unknown } = geometry
   const label = partName(part)
   const at = `translate(${point.x} ${point.y})`
 
   if (isConnector(part) && end) {
-    const path = part.kind === 'spring' ? springPath(point, end) : ropePath(point, end, pulley ? [pulley, ...(geometry.route ?? [])] : [])
+    const path = part.kind === 'spring' ? springPath(point, end) : ropePath(point, end, pulley ? [pulley, ...(geometry.route ?? [])] : [], wraps)
     const text = pulley ?? { x: (point.x + end.x) / 2, y: (point.y + end.y) / 2 }
     return <>
       <path className="mechanics-connector-hit" d={path} />
@@ -193,7 +191,7 @@ function PartDrawing({ part, geometry, activeEvent }: { part: Part; geometry: Ge
 
 const layer: Record<Part['kind'], number> = { surface: 0, body: 1, anchor: 2, pulley: 2, pivot: 2, spring: 3, rope: 3, event: 4, force: 5 }
 
-export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, onSelect, onMove, preview }: {
+export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, onSelect, onMove, drawing, onConnect, preview }: {
   name: string
   parts: Part[]
   selectedId: string
@@ -202,19 +200,28 @@ export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, on
   placeAtMoment: boolean
   onSelect?: (part: Part) => void
   onMove?: (id: string, point: Point) => void
-  preview?: { positions: Record<string, Point>; extent: Point[] }
+  drawing?: Connector['kind']
+  onConnect?: (from: ConnectorEndpoint, to: ConnectorEndpoint) => void
+  preview?: { positions: Record<string, Point>; viewBox: string; ropeWraps?: Record<string, PulleyWrap[]> }
 }) {
   const titleId = useId()
   const gridId = useId()
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ pointerId: number; id: string; pointerStart: Point; position: Point } | null>(null)
   const canvas = useRef<HTMLDivElement>(null)
+  const [lineStart, setLineStart] = useState<ConnectorEndpoint | null>(null)
+  const [lineTarget, setLineTarget] = useState<ConnectorEndpoint | null>(null)
+  const lineGesture = useRef<{ pointerId: number; x: number; y: number; finishing: boolean } | null>(null)
   const [lockedViewBox, setLockedViewBox] = useState<string | null>(null)
   const geometry = layoutScene(parts, moment, placeAtMoment, preview?.positions)
-  const viewBox = lockedViewBox ?? getViewBox(geometry, preview?.extent)
+  const viewBox = lockedViewBox ?? preview?.viewBox ?? getViewBox(geometry)
   const [x, y, width, height] = viewBox.split(' ').map(Number)
   const focusAngle = body ? geometry.get(body.id)?.angle ?? 0 : 0
   const axis = { x: x + 46, y: y + height - 42 }
+  const nodes = drawing ? parts.filter(canAttach).flatMap(part => {
+    const position = geometry.get(part.id)
+    return position ? [{ part, partId: part.id, point: position.center ?? position.point }] : []
+  }) : []
 
   function canvasPoint(event: PointerEvent<SVGElement>) {
     const matrix = svg.current?.getScreenCTM()
@@ -222,7 +229,7 @@ export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, on
   }
 
   function begin(event: PointerEvent<SVGGElement>, part: Part) {
-    if (event.button !== 0 || drag.current || !onSelect) return
+    if (drawing || event.button !== 0 || drag.current || !onSelect) return
     canvas.current?.focus({ preventScroll: true })
     onSelect(part)
     if (!movable(part)) return
@@ -235,7 +242,46 @@ export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, on
     svg.current?.setPointerCapture(event.pointerId)
   }
 
+  function endpointAt(event: PointerEvent<SVGSVGElement>): ConnectorEndpoint | null {
+    const point = canvasPoint(event)
+    const matrix = svg.current?.getScreenCTM()
+    if (!point || !matrix) return null
+    let nearest = 18
+    let endpoint: ConnectorEndpoint = { point: { x: pointOnCanvas(point.x), y: pointOnCanvas(point.y) } }
+    for (const node of nodes) {
+      const screen = new DOMPoint(node.point.x, node.point.y).matrixTransform(matrix)
+      const distance = Math.hypot(screen.x - event.clientX, screen.y - event.clientY)
+      if (distance >= nearest) continue
+      endpoint = node
+      nearest = distance
+    }
+    return endpoint
+  }
+
+  function finishLine(target: ConnectorEndpoint) {
+    if (!lineStart || (lineStart.partId && target.partId === lineStart.partId)
+      || Math.hypot(target.point.x - lineStart.point.x, target.point.y - lineStart.point.y) < 1) return
+    setLineStart(null)
+    setLineTarget(null)
+    onConnect?.(lineStart, target)
+  }
+
+  function beginLine(event: PointerEvent<SVGSVGElement>) {
+    if (!drawing || event.button !== 0 || lineGesture.current) return
+    const target = endpointAt(event)
+    if (!target) return
+    canvas.current?.focus({ preventScroll: true })
+    lineGesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, finishing: Boolean(lineStart) }
+    if (!lineStart) setLineStart(target)
+    setLineTarget(target)
+    svg.current?.setPointerCapture(event.pointerId)
+  }
+
   function move(event: PointerEvent<SVGSVGElement>) {
+    if (drawing) {
+      if (!lineGesture.current || lineGesture.current.pointerId === event.pointerId) setLineTarget(endpointAt(event))
+      return
+    }
     const active = drag.current
     if (!active || active.pointerId !== event.pointerId) return
     const point = canvasPoint(event)
@@ -247,6 +293,18 @@ export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, on
   }
 
   function end(event: PointerEvent<SVGSVGElement>) {
+    const gesture = lineGesture.current
+    if (gesture?.pointerId === event.pointerId) {
+      lineGesture.current = null
+      if (event.type !== 'pointerup') {
+        setLineStart(null)
+        setLineTarget(null)
+      } else if (gesture.finishing || Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= 5) {
+        const target = endpointAt(event)
+        if (target) finishLine(target)
+      }
+      return
+    }
     if (event.pointerId !== drag.current?.pointerId) return
     drag.current = null
     setLockedViewBox(null)
@@ -254,8 +312,9 @@ export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, on
 
   return (
     <div className="mechanics-canvas" ref={canvas} data-editor-canvas={onSelect ? '' : undefined} tabIndex={0} aria-label={`Canvas for ${name}`}>
-      <svg className="mechanics-diagram mechanics-scene" ref={svg} viewBox={viewBox} role="img" aria-labelledby={titleId}
-        onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+      <svg className={`mechanics-diagram mechanics-scene${drawing ? ' is-drawing' : ''}`} ref={svg} viewBox={viewBox} role={drawing ? 'group' : 'img'} aria-labelledby={titleId}
+        onPointerDown={beginLine} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+        onPointerLeave={() => { if (!lineGesture.current) setLineTarget(null) }}>
         <title id={titleId}>{name} side view. {parts.length ? parts.map(partName).join(', ') : 'Empty diagram.'}</title>
         <defs><pattern id={gridId} width={20} height={20} patternUnits="userSpaceOnUse"><circle className="mechanics-grid-dot" cx={1} cy={1} r={1} /></pattern></defs>
         <rect x={x} y={y} width={width} height={height} fill={`url(#${gridId})`} />
@@ -266,7 +325,7 @@ export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, on
           return <g key={part.id} data-part-id={part.id} data-part-kind={part.kind} className={`${onSelect ? 'mechanics-shape' : 'mechanics-preview-shape'}${selectedId === part.id ? ' is-selected' : ''}${onMove && movable(part) ? ' is-movable' : ''}`}
             onPointerDown={event => begin(event, part)}>
             <title>{partName(part)}</title>
-            <PartDrawing part={part} geometry={position} activeEvent={moment?.id === part.id} />
+            <PartDrawing part={part} geometry={position} activeEvent={moment?.id === part.id} wraps={preview?.ropeWraps?.[part.id]} />
           </g>
         })}
         <g className="mechanics-axes" aria-hidden="true">
@@ -275,6 +334,18 @@ export function Scene({ name, parts, selectedId, body, moment, placeAtMoment, on
           <text className="mechanics-part-label" x={offset(axis, -focusAngle, 43).x} y={offset(axis, -focusAngle, 43).y} dominantBaseline="central">+x</text>
           <text className="mechanics-part-label" x={offset(axis, 90 - focusAngle, 43).x} y={offset(axis, 90 - focusAngle, 43).y} dominantBaseline="central">+y</text>
         </g>
+        {drawing && lineStart && lineTarget && <path className="mechanics-connector-draft"
+          d={drawing === 'spring' ? springPath(lineStart.point, lineTarget.point) : `M ${toPath(lineStart.point)} L ${toPath(lineTarget.point)}`} />}
+        {nodes.map(node => (
+          <circle key={node.partId} className={`mechanics-snap-node${node.partId === lineStart?.partId || node.partId === lineTarget?.partId ? ' is-active' : ''}`}
+            cx={node.point.x} cy={node.point.y} r={5} tabIndex={0} role="button" aria-label={`Attach to ${partName(node.part)}`}
+            onFocus={() => setLineTarget(node)} onKeyDown={event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              event.preventDefault()
+              if (lineStart) finishLine(node)
+              else setLineStart(node)
+            }} />
+        ))}
       </svg>
     </div>
   )

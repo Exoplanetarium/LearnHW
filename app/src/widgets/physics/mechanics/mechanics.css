@@ -313,6 +313,32 @@
   margin-top: .75rem;
 }
 
+.mechanics-moment-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem;
+}
+
+.mechanics-paths-toggle {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin-top: .65rem;
+}
+
+.mechanics-path-label {
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--hw-secondary-khaki-20);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.mechanics-paths {
+  overflow: hidden;
+}
+
 .mechanics-playback {
   display: flex;
   flex-wrap: wrap;
@@ -362,6 +388,39 @@
 
 .mechanics-grid-dot { fill: var(--hw-secondary-black-20); }
 .mechanics-shape { cursor: pointer; }
+
+.mechanics-palette button[aria-pressed='true'] {
+  background: var(--hw-red);
+  color: white;
+}
+
+.mechanics-scene.is-drawing,
+.mechanics-scene.is-drawing .mechanics-shape {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.mechanics-snap-node {
+  fill: white;
+  stroke: var(--hw-red);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.mechanics-snap-node.is-active,
+.mechanics-snap-node:focus-visible {
+  fill: var(--hw-red);
+  stroke: white;
+}
+
+.mechanics-connector-draft {
+  fill: none;
+  stroke: var(--hw-red);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
 .mechanics-shape.is-movable { cursor: grab; touch-action: none; }
 .mechanics-shape.is-movable:active { cursor: grabbing; }
 .mechanics-axes { pointer-events: none; }
@@ -403,6 +462,8 @@
 .mechanics-arrow--gravity, .mechanics-force-key--gravity { color: var(--hw-red); }
 .mechanics-arrow--normal, .mechanics-force-key--normal { color: var(--hw-black); }
 .mechanics-arrow--applied, .mechanics-force-key--applied { color: var(--hw-secondary-black); }
+.mechanics-arrow--spring, .mechanics-force-key--spring { color: #7b4c00; }
+.mechanics-arrow--tension, .mechanics-force-key--tension { color: #215b8b; }
 
 .mechanics-force-symbol {
   fill: var(--hw-black);

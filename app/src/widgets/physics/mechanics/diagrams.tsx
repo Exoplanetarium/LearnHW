@@ -13,16 +13,22 @@ export function Arrow({ from, angle, length, tone }: { from: Point; angle: numbe
 const diagramOrigin = { x: 154, y: 147 }
 
 function forceDirection(force: DiagramForce) {
+  if (force.magnitude === 0) return 'Zero force'
   if (force.kind === 'gravity') return 'Vertically down'
-  if (force.kind === 'normal') return 'Perpendicular to the surface'
   if (force.angle === null) return 'Direction unknown'
-  if (force.angle % 360 === 0) return 'Horizontally right'
-  return `${force.angle}° from horizontal right`
+  if (force.kind === 'normal') return 'Perpendicular to the surface'
+  const angle = ((force.angle % 360) + 360) % 360
+  const rounded = Math.round(angle * 10) / 10 % 360
+  if (rounded === 0) return 'Horizontally right'
+  if (rounded === 90) return 'Vertically up'
+  if (rounded === 180) return 'Horizontally left'
+  if (rounded === 270) return 'Vertically down'
+  return `${rounded}° counterclockwise from right`
 }
 
-export function FreeBodyDiagram({ body, forces, partial }: { body: Body | undefined; forces: DiagramForce[]; partial: boolean }) {
+export function FreeBodyDiagram({ body, forces }: { body: Body | undefined; forces: DiagramForce[] }) {
   const titleId = useId()
-  const arrows = forces.flatMap(force => force.angle === null ? [] : [{ ...force, angle: force.angle % 360 }])
+  const arrows = forces.flatMap(force => force.angle === null || force.magnitude === 0 ? [] : [{ ...force, angle: force.angle % 360 }])
     .map((force, index, all) => {
       const sameDirection = (other: typeof force) => Math.abs(Math.sin(radians(force.angle - other.angle) / 2)) < 0.001
       const nearby = all.slice(0, index).filter(sameDirection).length
@@ -53,14 +59,15 @@ export function FreeBodyDiagram({ body, forces, partial }: { body: Body | undefi
             {forces.map(force => (
               <li key={force.id}>
                 <span className={`mechanics-force-key mechanics-force-key--${force.kind}`}>{force.symbol}</span>
-                <span><strong>{force.name}</strong><small>{forceDirection(force)}{force.note && ` · ${force.note}`}</small></span>
+                <span><strong>{force.name}</strong><small>{forceDirection(force)}
+                  {force.magnitude != null && force.magnitude > 0 && ` · ${Number(force.magnitude.toPrecision(3))} N`}
+                  {force.note && ` · ${force.note}`}</small></span>
               </li>
             ))}
           </ul>
         )}
-        {partial ? (
-          <p className="mechanics-note">Partial diagram. Forces from linked components and any resulting surface reaction require compound analysis.</p>
-        ) : <p className="mechanics-note">{forces.length ? 'Arrow lengths are schematic.' : 'No forces in this setup.'}</p>}
+        {arrows.length > 0 && <p className="mechanics-note">Arrow lengths are schematic.</p>}
+        {forces.length === 0 && <p className="mechanics-note">No forces in this setup.</p>}
       </div>
     </div>
   )
