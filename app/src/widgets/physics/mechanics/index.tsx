@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { describeBodyForces } from './body-forces'
 import { FreeBodyDiagram } from './diagrams'
 import { NumberField, PartEditor } from './editor'
 import {
-  describeForces, detachPart, distanceBounds, eventLabel, findSurface, hasCompoundForces, makeDiagram, makePart,
+  detachPart, distanceBounds, eventLabel, findSurface, hasCompoundForces, makeDiagram, makePart,
   nextPoint, palette, partName, positionOnSurface, positionPart, readNumber, removePart, surfaceAngle, surfaceLength,
-  type AppliedForce, type Diagram, type EventMarker, type PalettePart, type Part, type Point, type Starter,
+  type Connector, type ConnectorEndpoint, type Diagram, type EventMarker, type PalettePart, type Part, type Point, type Starter,
 } from './model'
 import { MotionPreview } from './motion-preview'
 import { Scene } from './scene'
+import { simulateSetup } from './simulation'
 import './mechanics.css'
 
 type Workspace = { diagrams: Diagram[]; activeId: string; nextDiagram: number; nextPart: number }
@@ -119,6 +121,7 @@ function DiagramTree({ diagrams, activeId, selectedId, onOpen, onSelect }: {
 
 export default function Mechanics() {
   const [workspace, setWorkspace] = useState(loadWorkspace)
+  const [drawing, setDrawing] = useState<Connector['kind']>()
   const clipboard = useRef<ClipboardEntry | null>(null)
   const { diagrams, activeId } = workspace
   const diagram = diagrams.find(item => item.id === activeId) ?? diagrams[0]
@@ -126,17 +129,17 @@ export default function Mechanics() {
   const selected = parts.find(part => part.id === diagram.selectedId)
   const bodies = parts.filter(part => part.kind === 'body')
   const body = bodies.find(body => body.id === diagram.bodyId) ?? bodies[0]
-  const surface = body ? findSurface(parts, body.surfaceId) : undefined
   const events = parts.filter((part): part is EventMarker => part.kind === 'event' && bodies.some(body => body.id === part.bodyId))
   const moment = events.find(event => event.id === diagram.momentId)
   const trackedBody = bodies.find(item => item.id === moment?.bodyId)
   const trackedSurface = trackedBody ? findSurface(parts, trackedBody.surfaceId) : undefined
-  const forcesOn = (id: string) => parts.filter((part): part is AppliedForce => part.kind === 'force' && part.bodyId === id)
-  const partial = Boolean(body && hasCompoundForces(body.id, parts))
-  const analysis = body ? describeForces(gravity, body, partial ? undefined : surface, forcesOn(body.id)) : undefined
+  const release = useMemo(() => parts.some(part => part.kind === 'rope' && (part.fromId || part.toId))
+    ? simulateSetup({ gravity, parts }, 0) : undefined, [gravity, parts])
+  const solved = release?.status === 'ready' ? release : undefined
+  const analysis = body ? describeBodyForces(diagram, body, undefined, solved) : undefined
   const trackPartial = Boolean(trackedBody && hasCompoundForces(trackedBody.id, parts))
   const trackSeparates = trackedBody && !trackPartial
-    && describeForces(gravity, trackedBody, trackedSurface, forcesOn(trackedBody.id)).contact === 'separates'
+    && describeBodyForces(diagram, trackedBody).contact === 'separates'
   const displacement = moment ? readNumber(moment.distance, distanceBounds) : null
   const alongAtMoment = trackedBody && trackedSurface && displacement !== null ? positionOnSurface(trackedBody, trackedSurface) + displacement : null
   const beyondSurface = Boolean(trackedSurface && alongAtMoment !== null && (alongAtMoment < 0 || alongAtMoment > surfaceLength(trackedSurface)))
@@ -154,6 +157,7 @@ export default function Mechanics() {
   }
 
   function openDiagram(id: string, part?: Part) {
+    setDrawing(undefined)
     setWorkspace(previous => ({
       ...previous, activeId: id, diagrams: previous.diagrams.map(item => {
         if (item.id !== id) return item
@@ -162,14 +166,21 @@ export default function Mechanics() {
     }))
   }
 
-  function addPart(choice: PalettePart) {
+  function addPart(choice: PalettePart, endpoints?: [ConnectorEndpoint, ConnectorEndpoint]) {
+    setDrawing(undefined)
     setWorkspace(previous => {
       const diagrams = previous.diagrams.map(item => {
         if (item.id !== activeId) return item
         const label = palette[choice]
         let name = label
         for (let n = 2; item.parts.some(part => partName(part) === name); n++) name = `${label} ${n}`
-        const part = makePart(choice, `part-${previous.nextPart}`, choice === 'event' && name === label ? '' : name, nextPoint(item.parts), body?.id)
+        const [start, end] = endpoints ?? []
+        const part = makePart(choice, `part-${previous.nextPart}`, choice === 'event' && name === label ? '' : name, start?.point ?? nextPoint(item.parts), body?.id)
+        if ((part.kind === 'spring' || part.kind === 'rope') && start && end) {
+          part.fromId = start.partId ?? ''
+          part.toId = end.partId ?? ''
+          part.endPoint = end.point
+        }
         return inspectPart({ ...item, parts: [...item.parts, part] }, part)
       })
       return { ...previous, diagrams, nextPart: previous.nextPart + 1 }
@@ -177,6 +188,7 @@ export default function Mechanics() {
   }
 
   function addDiagram(starter: Starter) {
+    setDrawing(undefined)
     setWorkspace(previous => {
       const id = `diagram-${previous.nextDiagram}`
       const name = starter === 'empty' ? `Diagram ${previous.nextDiagram}` : exampleNames[starter]
@@ -193,7 +205,7 @@ export default function Mechanics() {
         ...previous, activeId: destination, diagrams: previous.diagrams.map(item => {
           if (item.id === activeId) return withoutPart(item, part.id)
           if (item.id === destination) {
-            const placed = { ...moved, point: nextPoint(item.parts) }
+            const placed = positionPart(moved, nextPoint(item.parts), item.parts)
             return inspectPart({ ...item, parts: [...item.parts, placed] }, placed)
           }
           return item
@@ -204,6 +216,11 @@ export default function Mechanics() {
 
   function workspaceKey(event: KeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey) return
+    if (drawing && event.key === 'Escape') {
+      event.preventDefault()
+      setDrawing(undefined)
+      return
+    }
     const element = event.target as Element
     const button = element.closest<HTMLButtonElement>('button[data-diagram-id]')
     const canvas = element.closest('[data-editor-canvas]')
@@ -275,10 +292,9 @@ export default function Mechanics() {
         if (copied.cut && (!livePart || source === destination)) return previous
         const original = copied.cut ? livePart ?? copied.part : copied.part
         const moved = {
-          ...detachPart(original),
+          ...positionPart(detachPart(original), nextPoint(destination.parts), destination.parts),
           id: copied.cut ? original.id : `part-${previous.nextPart}`,
           name: copied.cut ? original.name : `${partName(original)} copy`,
-          point: nextPoint(destination.parts),
         }
         const updated = previous.diagrams.map(item => {
           if (copied.cut && item === source) return withoutPart(item, original.id)
@@ -329,7 +345,12 @@ export default function Mechanics() {
               <h3 className="h6" id="mechanics-add-heading">Add components</h3>
               <div className="mechanics-palette" role="group" aria-label={`Add components to ${diagram.name}`}>
                 {(Object.keys(palette) as PalettePart[]).map(choice => (
-                  <button className="btn btn--outline btn--sm" type="button" key={choice} onClick={() => addPart(choice)} aria-label={`Add ${palette[choice].toLowerCase()}`}>
+                  <button className="btn btn--outline btn--sm" type="button" key={choice}
+                    aria-pressed={choice === 'spring' || choice === 'rope' ? drawing === choice : undefined}
+                    onClick={() => {
+                      if (choice === 'spring' || choice === 'rope') setDrawing(drawing === choice ? undefined : choice)
+                      else addPart(choice)
+                    }} aria-label={`Add ${palette[choice].toLowerCase()}`}>
                     <span aria-hidden="true">+</span> {palette[choice]}
                   </button>
                 ))}
@@ -361,22 +382,29 @@ export default function Mechanics() {
           <div className="mechanics-inspection">
             <section className="mechanics-card" aria-labelledby="mechanics-scene">
               <div className="mechanics-view-header">
-                <div><h2 className="h5" id="mechanics-scene">{diagram.name}</h2><p className="mechanics-note">Drag parts to position them. Use properties to connect them.</p></div>
-                {bodies.length > 0 && <label className="mechanics-moment mechanics-field">
-                  Moment
-                  <select className="select" value={moment?.id ?? ''} onChange={event => {
-                    const marker = events.find(item => item.id === event.target.value)
-                    updateDiagram(item => ({ ...item, momentId: marker?.id ?? '', bodyId: marker?.bodyId ?? item.bodyId }))
-                  }}>
-                    <option value="">Release</option>
-                    {events.map(event => {
-                      const tracked = bodies.find(body => body.id === event.bodyId)
-                      return <option key={event.id} value={event.id}>{bodies.length > 1 && tracked ? `${partName(tracked)} · ` : ''}{eventLabel(event)}</option>
-                    })}
-                  </select>
-                </label>}
+                <div><h2 className="h5" id="mechanics-scene">{diagram.name}</h2><p className="mechanics-note">{drawing
+                  ? `Draw ${drawing} between two points. Escape cancels.`
+                  : 'Drag parts to position them.'}</p></div>
+                {bodies.length > 0 && <div className="mechanics-moment-controls">
+                  <button className="btn btn--outline btn--sm" type="button" disabled={!moment}
+                    onClick={() => updateDiagram(item => ({ ...item, momentId: '' }))}>First release</button>
+                  <label className="mechanics-moment mechanics-field">
+                    Moment
+                    <select className="select" value={moment?.id ?? ''} onChange={event => {
+                      const marker = events.find(item => item.id === event.target.value)
+                      updateDiagram(item => ({ ...item, momentId: marker?.id ?? '', bodyId: marker?.bodyId ?? item.bodyId }))
+                    }}>
+                      <option value="">Release</option>
+                      {events.map(event => {
+                        const tracked = bodies.find(body => body.id === event.bodyId)
+                        return <option key={event.id} value={event.id}>{bodies.length > 1 && tracked ? `${partName(tracked)} · ` : ''}{eventLabel(event)}</option>
+                      })}
+                    </select>
+                  </label>
+                </div>}
               </div>
-              <Scene key={activeId} name={diagram.name} parts={parts} selectedId={diagram.selectedId} body={body} moment={moment} placeAtMoment={!trackPartial && !trackSeparates && !beyondSurface}
+              <Scene key={`${activeId}-${drawing ?? 'select'}`} name={diagram.name} parts={parts} selectedId={diagram.selectedId} body={body} moment={moment} placeAtMoment={!trackPartial && !trackSeparates && !beyondSurface}
+                drawing={drawing} onConnect={(from, to) => { if (drawing) addPart(drawing, [from, to]) }}
                 onSelect={part => openDiagram(activeId, part)}
                 onMove={(id: string, point: Point) => updateDiagram(item => ({ ...item, parts: item.parts.map(part => part.id === id ? positionPart(part, point, item.parts) : part) }))} />
               {moment && displacement === null && <p className="mechanics-note">Enter a displacement to place this event.</p>}
@@ -402,10 +430,10 @@ export default function Mechanics() {
                 <div><dt>Initial velocity</dt><dd>{readNumber(body.velocity) === null ? 'Unknown' : `${body.velocity} m/s`}</dd></div>
                 <div><dt>Gravity</dt><dd>{readNumber(gravity, { min: 0 }) === null ? 'Unknown' : `${gravity} m/s²`}</dd></div>
               </dl>}
-              <FreeBodyDiagram body={body} forces={analysis?.forces ?? []} partial={partial} />
-              {analysis?.contact === 'separates' && <p className="mechanics-note">The applied forces lift this body off the surface.</p>}
+              <FreeBodyDiagram body={body} forces={analysis?.forces ?? []} />
+              {analysis?.contact === 'separates' && <p className="mechanics-note">The forces lift this body off the surface.</p>}
             </section>
-            <MotionPreview key={activeId} diagram={diagram} />
+            <MotionPreview key={activeId} diagram={diagram} body={body} />
           </div>
         </div>
       </div>
