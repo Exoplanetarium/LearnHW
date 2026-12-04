@@ -1,0 +1,455 @@
+.mechanics {
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.mechanics-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  padding-bottom: .8rem;
+  border-bottom: 2px solid var(--hw-red);
+}
+
+.mechanics-header .h1 {
+  text-align: left;
+}
+
+.mechanics-header p {
+  margin-bottom: .2rem;
+}
+
+.mechanics-examples {
+  width: min(100%, 12rem);
+}
+
+.mechanics-workspace {
+  display: grid;
+  grid-template-columns: minmax(14.5rem, 17.5rem) minmax(0, 1fr);
+  gap: clamp(.75rem, 2vw, 1.5rem);
+  margin-top: 1rem;
+  align-items: start;
+}
+
+.mechanics-editor,
+.mechanics-card {
+  border: 1px solid var(--hw-border);
+  padding: 1rem;
+  min-width: 0;
+}
+
+.mechanics-editor {
+  background: var(--hw-secondary-khaki-20);
+}
+
+.mechanics-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .65rem;
+}
+
+.mechanics-tree,
+.mechanics-palette,
+.mechanics-properties {
+  scrollbar-color: var(--hw-secondary-black-50) transparent;
+  scrollbar-gutter: stable;
+}
+
+.mechanics-tree {
+  max-height: 12rem;
+  overflow-y: auto;
+  background: var(--hw-surface);
+  border: 1px solid var(--hw-border);
+}
+
+.mechanics-tree-folders {
+  list-style: none;
+  margin: 0;
+  padding: .2rem 0;
+}
+
+.mechanics-folder {
+  display: flex;
+  min-width: 0;
+}
+
+.mechanics-folder.is-active {
+  background: var(--hw-secondary-khaki-50);
+  box-shadow: inset 3px 0 var(--hw-red);
+}
+
+.mechanics-folder button,
+.mechanics-parts button {
+  border: 0;
+  background: transparent;
+  color: var(--hw-black);
+  cursor: pointer;
+  font: inherit;
+}
+
+.mechanics-folder button:focus-visible,
+.mechanics-parts button:focus-visible {
+  outline-offset: -2px;
+}
+
+.mechanics-disclosure {
+  flex: 0 0 1.8rem;
+  font-weight: 800;
+}
+
+.mechanics-folder-name {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.15rem;
+  padding: .18rem .4rem .18rem 0;
+  text-align: left;
+}
+
+.mechanics-folder-name span:nth-child(2) {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mechanics-folder-name small,
+.mechanics-folder-empty {
+  color: var(--hw-secondary-black);
+  font-size: .8rem;
+}
+
+.mechanics-folder-icon {
+  width: .95rem;
+  height: .65rem;
+  border: 1px solid var(--hw-secondary-black);
+  background: var(--hw-secondary-khaki-50);
+  position: relative;
+}
+
+.mechanics-folder-icon::before {
+  content: '';
+  position: absolute;
+  width: .45rem;
+  top: -.22rem;
+  left: -1px;
+  height: .2rem;
+  border: 1px solid var(--hw-secondary-black);
+  border-bottom: 0;
+  background: var(--hw-secondary-khaki);
+}
+
+.mechanics-add {
+  margin-top: .7rem;
+}
+
+.mechanics-palette {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .3rem;
+  max-height: 7.6rem;
+  overflow-y: auto;
+  padding: .2rem .15rem .2rem .1rem;
+}
+
+.mechanics-palette button {
+  background: var(--hw-surface);
+  min-height: 34px;
+  padding-inline: .2rem;
+  gap: .25rem;
+  font-size: .86rem;
+}
+
+.mechanics-parts,
+.mechanics-force-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mechanics-tree .mechanics-parts {
+  margin-left: 1.32rem;
+  border-left: 1px solid var(--hw-border);
+  padding-left: .3rem;
+}
+
+.mechanics-parts button,
+.mechanics-folder-empty {
+  display: block;
+  width: 100%;
+  padding: .3rem .45rem;
+  min-height: 1.8rem;
+  font-size: .9rem;
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.mechanics-parts button:hover,
+.mechanics-folder button:hover {
+  background: var(--hw-secondary-khaki-20);
+}
+
+.mechanics-parts button[aria-pressed='true'] {
+  background: var(--hw-brand-red-20);
+  box-shadow: inset 2px 0 var(--hw-red);
+}
+
+.mechanics-force-list small {
+  display: block;
+  font-size: .85rem;
+  color: var(--hw-secondary-black);
+}
+
+.mechanics-properties {
+  border-top: 1px solid var(--hw-border);
+  margin-top: .65rem;
+  padding: .6rem .15rem .2rem .1rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.mechanics-position {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
+}
+
+.mechanics-field {
+  margin-bottom: .5rem;
+}
+
+.mechanics-field :is(input, select) {
+  margin-top: .2rem;
+}
+
+.mechanics :is(button, input, select, .mechanics-canvas):focus-visible {
+  outline: 2px solid var(--hw-red);
+  outline-offset: 2px;
+}
+
+.mechanics-field-error {
+  color: var(--hw-red);
+}
+
+.mechanics-note,
+.mechanics-empty {
+  color: var(--hw-secondary-black);
+  font-size: .9rem;
+  line-height: 1.4;
+  margin: .4rem 0 0;
+}
+
+.mechanics-empty {
+  padding: 1.25rem 0;
+}
+
+.mechanics-view-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.mechanics-inspection {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.mechanics-moment {
+  width: min(100%, 11rem);
+  margin: 0;
+}
+
+.mechanics-givens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1.25rem;
+  padding: .65rem .85rem;
+  margin: 0 0 .75rem;
+  background: var(--hw-secondary-khaki-20);
+  line-height: 1.3;
+}
+
+.mechanics-givens dt {
+  color: var(--hw-secondary-black);
+  font-size: .85rem;
+}
+
+.mechanics-givens dd {
+  font-weight: 700;
+  margin: 0;
+}
+
+.mechanics-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--hw-secondary-khaki-20);
+}
+
+.mechanics-diagram--forces {
+  max-height: 12rem;
+}
+
+.mechanics-fbd {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: .7rem;
+  align-items: start;
+}
+
+.mechanics-motion .mechanics-view-header {
+  margin-bottom: 0;
+}
+
+.mechanics-motion .mechanics-canvas {
+  margin-top: .75rem;
+}
+
+.mechanics-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .7rem;
+  margin-top: .65rem;
+}
+
+.mechanics-playback .mechanics-time {
+  margin: 0;
+}
+
+.mechanics-playback input[type='range'] {
+  flex: 1 1 8rem;
+  width: auto;
+  max-width: 100%;
+  accent-color: var(--hw-red);
+}
+
+.mechanics-playback output {
+  font-variant-numeric: tabular-nums;
+  font-size: .9rem;
+}
+
+.mechanics-preview-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding: 0;
+  margin: .45rem 0 0;
+  list-style: none;
+  font-size: .9rem;
+}
+
+.mechanics-canvas {
+  overflow-x: auto;
+  background: var(--hw-secondary-khaki-20);
+  border: 1px solid var(--hw-border);
+}
+
+.mechanics-scene {
+  min-width: 450px;
+  max-height: 30rem;
+  background: transparent;
+  user-select: none;
+}
+
+.mechanics-grid-dot { fill: var(--hw-secondary-black-20); }
+.mechanics-shape { cursor: pointer; }
+.mechanics-shape.is-movable { cursor: grab; touch-action: none; }
+.mechanics-shape.is-movable:active { cursor: grabbing; }
+.mechanics-axes { pointer-events: none; }
+.mechanics-fixture { fill: var(--hw-surface); stroke: var(--hw-secondary-black); stroke-width: 2.5; }
+.mechanics-wheel { fill: var(--hw-secondary-black); stroke: var(--hw-black); stroke-width: 1.5; }
+.mechanics-connector-line { stroke: var(--hw-secondary-black); stroke-width: 3; stroke-linejoin: round; fill: none; }
+.mechanics-connector-hit { stroke: transparent; stroke-width: 16; fill: none; }
+.mechanics-pivot-link { stroke: var(--hw-secondary-black); stroke-width: 2; stroke-dasharray: 4 4; fill: none; }
+.mechanics-part-placeholder { fill: var(--hw-surface); stroke: var(--hw-secondary-black); stroke-width: 2; stroke-dasharray: 3 3; }
+.mechanics-part-label {
+  fill: var(--hw-black);
+  stroke: var(--hw-surface);
+  stroke-width: 3;
+  paint-order: stroke;
+  text-anchor: middle;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mechanics-shape.is-selected :is(.mechanics-block, .mechanics-fixture, .mechanics-connector-line, .mechanics-surface-line, .mechanics-event-point) {
+  stroke: var(--hw-red);
+  stroke-width: 4;
+}
+
+.mechanics-shape.is-selected .mechanics-block { stroke: var(--hw-black); fill: var(--hw-gold); }
+.mechanics-shape.is-selected .mechanics-part-label { fill: var(--hw-red); }
+
+.mechanics-surface-fill { fill: var(--hw-secondary-khaki-50); }
+.mechanics-surface-line { stroke: var(--hw-secondary-black); stroke-width: 3; }
+.mechanics-release-point { fill: var(--hw-surface); stroke: var(--hw-black); stroke-width: 2; }
+.mechanics-event-point { fill: var(--hw-gold); stroke: var(--hw-black); stroke-width: 1.5; }
+.mechanics-event-point.is-active { stroke-width: 3; }
+.mechanics-block { fill: var(--hw-red); stroke: var(--hw-black); stroke-width: 2; }
+.mechanics-fbd-origin { fill: var(--hw-black); }
+
+.mechanics-arrow { color: var(--hw-secondary-black); }
+.mechanics-arrow line { stroke: currentColor; stroke-width: 2.5; }
+.mechanics-arrow path { fill: currentColor; }
+.mechanics-arrow--gravity, .mechanics-force-key--gravity { color: var(--hw-red); }
+.mechanics-arrow--normal, .mechanics-force-key--normal { color: var(--hw-black); }
+.mechanics-arrow--applied, .mechanics-force-key--applied { color: var(--hw-secondary-black); }
+
+.mechanics-force-symbol {
+  fill: var(--hw-black);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.mechanics-force-list {
+  display: grid;
+  gap: .4rem;
+  margin-top: .65rem;
+}
+
+.mechanics-force-list li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: start;
+  gap: .5rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.mechanics-force-key {
+  text-align: center;
+  font-weight: 800;
+  background: var(--hw-secondary-khaki-20);
+}
+
+@media (max-width: 720px) {
+  .mechanics-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  body:has(.mechanics) .hw-topnav__inner {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    column-gap: .35rem;
+    row-gap: .2rem;
+  }
+
+  body:has(.mechanics) .hw-topnav__inner .hw-nav {
+    grid-column: 1 / -1;
+    margin: 0;
+    justify-content: center !important;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 450px) {
+  .mechanics-fbd { grid-template-columns: minmax(0, 1fr); }
+}
