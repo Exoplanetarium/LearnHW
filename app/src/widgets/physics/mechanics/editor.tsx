@@ -26,7 +26,7 @@ function PositionField({ axis, part, onChange }: { axis: 'x' | 'y'; part: Part; 
     <input key={`${part.id}-${axis}-${part.point[axis]}`} className="input" type="number" step="any" {...layoutBounds} defaultValue={Math.round(part.point[axis])}
       onBlur={event => {
         const next = readNumber(event.currentTarget.value, layoutBounds)
-        if (next !== null && next !== Math.round(part.point[axis])) onChange({ ...part, point: { ...part.point, [axis]: next } })
+        if (next !== null && next !== Math.round(part.point[axis])) onChange(positionPart(part, { ...part.point, [axis]: next }, []))
         else event.currentTarget.value = String(Math.round(part.point[axis]))
       }} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
   </label>

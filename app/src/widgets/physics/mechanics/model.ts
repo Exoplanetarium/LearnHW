@@ -6,7 +6,8 @@ export type AppliedForce = PartBase & { kind: 'force'; bodyId: string; magnitude
 export type EventMarker = PartBase & { kind: 'event'; bodyId: string; distance: string }
 export type Fixture = PartBase & { kind: 'anchor' | 'pulley'; mountId?: string }
 export type Pivot = PartBase & { kind: 'pivot'; bodyId: string }
-export type Connector = PartBase & { kind: 'spring' | 'rope'; fromId: string; toId: string; pulleyId: string; via?: string[]; stiffness: string; length: string }
+export type Connector = PartBase & { kind: 'spring' | 'rope'; fromId: string; toId: string; endPoint?: Point; pulleyId: string; via?: string[]; stiffness: string; length: string }
+export type ConnectorEndpoint = { point: Point; partId?: string }
 export type Part = Body | Surface | AppliedForce | EventMarker | Fixture | Pivot | Connector
 export type Setup = { gravity: string; parts: Part[] }
 export type Starter = 'incline' | 'pull' | 'spring' | 'pulley' | 'inclinePulley' | 'movingPulley' | 'coupled' | 'empty'
@@ -25,13 +26,14 @@ export type PalettePart = keyof typeof palette
 export function makePart(choice: PalettePart, id: string, name: string, point: Point, bodyId = ''): Part {
   const base = { id, name, point }
   switch (choice) {
-    case 'block': case 'cart': case 'ball': case 'beam': return { ...base, kind: 'body', shape: choice, mass: '', velocity: '', surfaceId: '', along: '1' }
+    case 'block': case 'cart': case 'ball': case 'beam': return { ...base, kind: 'body', shape: choice, mass: '1', velocity: '0', surfaceId: '', along: '1' }
     case 'surface': case 'ramp': return { ...base, kind: 'surface', angle: choice === 'ramp' ? '30' : '0', length: '7' }
-    case 'force': return { ...base, kind: choice, bodyId, magnitude: '', angle: '' }
-    case 'event': return { ...base, kind: choice, bodyId, distance: '' }
+    case 'force': return { ...base, kind: choice, bodyId, magnitude: '5', angle: '0' }
+    case 'event': return { ...base, kind: choice, bodyId, distance: '1' }
     case 'pivot': return { ...base, kind: choice, bodyId: '' }
     case 'anchor': case 'pulley': return { ...base, kind: choice }
-    case 'spring': case 'rope': return { ...base, kind: choice, fromId: '', toId: '', pulleyId: '', stiffness: '', length: '' }
+    case 'spring': return { ...base, kind: choice, fromId: '', toId: '', pulleyId: '', stiffness: '10', length: '2' }
+    case 'rope': return { ...base, kind: choice, fromId: '', toId: '', pulleyId: '', stiffness: '', length: '2' }
   }
 }
 
@@ -119,6 +121,17 @@ export const layoutBounds = { min: -1500, max: 2500 }
 export const distanceBounds = { min: -50, max: 50 }
 export const lengthBounds = { min: 0.1, max: 50 }
 export const unitsPerMeter = 40
+export const pulleyRadius = 17
+export type PulleyWrap = { entry: Point; exit: Point; clockwise: boolean }
+
+export function pulleyWrap(previous: Point, wheel: Point, next: Point): PulleyWrap {
+  const side = previous.x <= next.x ? -1 : 1
+  return {
+    entry: { x: wheel.x + side * pulleyRadius, y: wheel.y },
+    exit: { x: wheel.x - side * pulleyRadius, y: wheel.y },
+    clockwise: (side < 0) === (previous.y + next.y >= 2 * wheel.y),
+  }
+}
 export const radians = (degrees: number) => degrees * Math.PI / 180
 export const surfaceAngle = (surface: Surface) => readNumber(surface.angle, surfaceBounds)
 export const surfaceLength = (surface: Surface) => readNumber(surface.length, lengthBounds) ?? 7
@@ -142,6 +155,9 @@ export function attachedPoint(body: Body, surface: Surface | undefined, displace
 export const positionOnSurface = (body: Body, surface: Surface) => Math.min(readNumber(body.along, { min: 0 }) ?? 0, surfaceLength(surface))
 
 export function positionPart(part: Part, point: Point, parts: Part[]): Part {
+  if (isConnector(part) && part.endPoint && !part.fromId && !part.toId) {
+    return { ...part, point, endPoint: { x: part.endPoint.x + point.x - part.point.x, y: part.endPoint.y + point.y - part.point.y } }
+  }
   if (part.kind === 'body') {
     const surface = findSurface(parts, part.surfaceId)
     if (surface) {
@@ -165,8 +181,13 @@ export function nextPoint(parts: Part[]): Point {
 }
 
 export function hasCompoundForces(bodyId: string, parts: Part[]) {
-  return parts.some(part => (part.kind === 'pivot' && part.bodyId === bodyId)
-    || (isConnector(part) && (part.fromId === bodyId || part.toId === bodyId)))
+  const pulleys = new Set(parts.filter(part => part.kind === 'pulley' && part.mountId === bodyId).map(part => part.id))
+  return parts.some(part => {
+    if (part.kind === 'pivot') return part.bodyId === bodyId
+    if (!isConnector(part)) return false
+    return part.fromId === bodyId || part.toId === bodyId
+      || (part.kind === 'rope' && [part.pulleyId, ...(part.via ?? [])].some(id => pulleys.has(id)))
+  })
 }
 
 export type DiagramForce = {
@@ -174,16 +195,17 @@ export type DiagramForce = {
   name: string
   symbol: string
   angle: number | null
-  kind: 'gravity' | 'normal' | 'applied'
+  kind: 'gravity' | 'normal' | 'applied' | 'spring' | 'tension' | 'pivot'
+  magnitude?: number | null
   note?: string
 }
 
-export function describeForces(gravity: string, body: Body, surface: Surface | undefined, applied: AppliedForce[]) {
+export function describeForces(gravity: string, body: Body, surface: Surface | undefined, applied: AppliedForce[], linked: DiagramForce[] = []) {
   const g = readNumber(gravity, { min: 0 })
   const mass = readNumber(body.mass, { min: 0 })
-  const weightIsZero = g === 0
+  const weight = g === 0 ? 0 : g === null || !mass ? null : mass * g
   const forces: DiagramForce[] = []
-  if (!weightIsZero) forces.push({ id: 'gravity', name: 'Gravity (weight)', symbol: 'W', angle: -90, kind: 'gravity' })
+  if (weight !== 0) forces.push({ id: 'gravity', name: 'Gravity (weight)', symbol: 'W', angle: -90, kind: 'gravity', magnitude: weight })
 
   const pushes = applied.map((force, index) => ({
     id: force.id,
@@ -198,12 +220,12 @@ export function describeForces(gravity: string, body: Body, surface: Surface | u
   if (surface) {
     const slope = surfaceAngle(surface)
     const normalAngle = slope === null ? null : 90 - slope
-    const weight = weightIsZero ? 0 : g === null || mass === null || mass === 0 ? null : mass * g
     const inwardWeight = weight === 0 ? 0 : slope === null || weight === null ? null : weight * Math.cos(radians(slope))
     let leastNormal = inwardWeight ?? 0
     let mostNormal = inwardWeight ?? weight ?? Infinity
 
-    for (const force of pushes) {
+    for (const force of [...pushes, ...linked]) {
+      if (force.magnitude === 0) continue
       const projection = normalAngle === null || force.angle === null
         ? null
         : Math.cos(radians(force.angle % 360 - normalAngle))
@@ -211,7 +233,7 @@ export function describeForces(gravity: string, body: Body, surface: Surface | u
       if (projection === null) {
         leastNormal -= force.magnitude ?? Infinity
         mostNormal += force.magnitude ?? Infinity
-      } else if (force.magnitude === null) {
+      } else if (force.magnitude == null) {
         if (projection > 0) leastNormal = -Infinity
         else mostNormal = Infinity
       } else {
@@ -227,11 +249,12 @@ export function describeForces(gravity: string, body: Body, surface: Surface | u
     if (mostNormal > 1e-10) {
       forces.push({
         id: 'normal', name: 'Normal force', symbol: 'N', angle: normalAngle, kind: 'normal',
+        magnitude: leastNormal === mostNormal && Number.isFinite(mostNormal) ? mostNormal : null,
         note: contact === 'possible' ? 'While in contact' : undefined,
       })
     }
   }
 
-  forces.push(...pushes)
+  forces.push(...pushes, ...linked)
   return { forces, contact }
 }
